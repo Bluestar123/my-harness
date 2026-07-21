@@ -1,4 +1,8 @@
 # 工具函数，pydantic 模型转换为字典
+from pathlib import Path
+from config import TEXT_ENCODING, WORKDIR
+
+
 def assistant_message_dict(assistant_message):
     # model_dump 对象转字典，排除 None
     data = assistant_message.model_dump(exclude_none=True)
@@ -17,3 +21,13 @@ def decode_subprocess_output(data: bytes | None) -> str:
             continue
     # 如果以上方法都失败了，使用 utf-8 编码，忽略错误
     return data.decode('utf-8', errors='replace')
+
+
+# 函数接受路径，返回Path
+def save_path(p: str) -> Path:
+    # 拼接 resolve 方法，得到p的绝对路径
+    path = (WORKDIR / p).resolve()
+    # path不在工作目录下，抛出异常
+    if not path.is_relative_to(WORKDIR):
+        raise ValueError(f'路径 {path} 不在工作目录 {WORKDIR} 内')
+    return path

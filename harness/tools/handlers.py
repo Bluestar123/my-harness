@@ -1,10 +1,12 @@
 import os
 import subprocess
 
-from harness.utils import decode_subprocess_output
+from harness.utils import decode_subprocess_output, save_path
+from config import TEXT_ENCODING, WORKDIR
+import glob as g
 
 
-def run_bash(command: dict):
+def run_bash(command: str):
     # 危险命令列表
     dangerous = ['rm -rf', 'sudo', 'shutdown', 'reboot', '> /dev/null']
     # 检查命令是否包含危险命令
@@ -28,6 +30,58 @@ def run_bash(command: dict):
         return f'错误命令执行出错: {e}'
 
 
+def run_write(file_path: str, content: str):
+    try:
+        path = save_path(file_path)
+        # 确保父母路径存在，不存在创建
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding=TEXT_ENCODING)
+        return f'成功写入文件 {path},总共 {len(content)} 字节'
+    except Exception as e:
+        return f'错误写入文件出错: {e}'
+
+
+def run_edit(file_path: str, old: str, new: str):
+    try:
+        path = save_path(file_path)
+        content = path.read_text(TEXT_ENCODING)
+        if old not in content:
+            return f'错误,旧内容不存在于文件{path},无法编辑'
+        content = content.replace(old, new, 1)
+        path.write_text(content, encoding=TEXT_ENCODING)
+        return f'成功编辑文件 {path}'
+    except Exception as e:
+        return f'错误编辑文件出错: {e}'
+
+
+def run_glob(pattern: str) -> str:
+    try:
+        results = []
+        # 使用 glob 模式匹配文件，当前目录
+        for match in g.glob(pattern, root_dir=WORKDIR):
+            # 检查匹配到的路径是否是 workdir 的子路径
+            if (WORKDIR / match).resolve().is_relative_to(WORKDIR):
+                results.append(str(match))
+        return '\n'.join(results) if results else '无匹配文件'
+    except Exception as e:
+        return f'错误glob出错: {e}'
+
+
+def run_read(file_path: str, limit: int | None = None):
+    try:
+        lines = save_path(file_path).read_text(
+            TEXT_ENCODING, errors='replace').splitlines()
+        if limit and limit < len(lines):
+            lines = lines[:limit] + [f"...(还有{len(lines) - limit}行)"]
+        return '\n'.join(lines)
+    except Exception as e:
+        return f'错误读取文件出错: {e}'
+
+
 TOOL_HANDLERS = {
-    "bash": run_bash
+    "bash": run_bash,
+    "read_file": run_read,
+    "write_file": run_write,
+    "edit_file": run_edit,
+    "glob": run_glob,
 }

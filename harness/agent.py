@@ -1,9 +1,12 @@
 import json
+from typing import cast
+from openai.types.chat import ChatCompletionMessageFunctionToolCall
 from config import MODEL_ID, DEFAULT_MAX_TOKENS, client
 from llm import call_llm
 from prompt import get_system_prompt
 from utils import assistant_message_dict
 from tools.executor import execute_tool
+from permission import check_permission
 
 
 def agent_loop(messages: list):
@@ -23,12 +26,42 @@ def agent_loop(messages: list):
         if not assistant_message.tool_calls:
             return
 
+        # 标记是否被用户拒绝而中止
+        aborted = False
         # 遍历工具调用列表
         for tool_call in assistant_message.tool_calls:
+            # 本 agent 只注册了 function 类型工具，运行时必为 function 调用；
+            # cast 仅做类型收窄，不产生任何运行时行为
+            tool_call = cast(ChatCompletionMessageFunctionToolCall, tool_call)
             # 获取工具调用名称
             name = tool_call.function.name
             args = json.loads(tool_call.function.arguments or '{}')
+
+            # 已中止：为剩余工具调用补一个占位结果，保证消息完整
+            if aborted:
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": "用户已取消操作，未执行"
+                })
+                continue
+
             print(f"Tool call: {name}, Args: {args}")
+            # 对工具调用权限检查
+            reason, abort = check_permission(name, args)
+            # 如果没通过权限检查，则返回 问题原因
+            if reason is not None:
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": reason
+                })
+                # 用户手动拒绝：中止整个任务，不再回传模型继续尝试
+                if abort:
+                    print(reason)
+                    aborted = True
+                # 本地调用失败，继续调用下一个
+                continue
             # 执行工具，获取工具输出
             output = execute_tool(name, args)
             messages.append({
@@ -36,3 +69,7 @@ def agent_loop(messages: list):
                 "tool_call_id": tool_call.id,
                 "content": output
             })
+
+        # 用户拒绝，终止整个 agent 循环，返回输入提示符
+        if aborted:
+            return
