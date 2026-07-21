@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from hooks import trigger_user_prompt_hooks
 
 # 将项目根目录加入 sys.path，以便导入 shared 包
 # 注意：这行必须在 import shared 之前执行
@@ -30,6 +31,9 @@ def main():
         # 输入 q 退出
         if query.strip().lower() in ('q', 'quit'):
             break
+        # 触发 user prompt submit 钩子，返回处理后的用户输入
+        # 丰富用户输入
+        query = trigger_user_prompt_hooks(query)
 
         history.append({
             'role': Role.user,
