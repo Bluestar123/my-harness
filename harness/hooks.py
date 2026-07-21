@@ -59,7 +59,7 @@ def trigger_hooks(event: str, *args):
 
 
 def large_output_hook(name: str, args: dict, output: str):
-    if len(str(output)) > 10:
+    if len(str(output)) > 1000:
         print(f"{name} 输出内容过长，{len(str(output))}请分段查看")
 
     return None

@@ -78,10 +78,40 @@ def run_read(file_path: str, limit: int | None = None):
         return f'错误读取文件出错: {e}'
 
 
+# 定义更新 CURRENT_TODOS 的函数,接受新的 todos，返回字符串
+CURRENT_TODOS: list[dict] = []
+
+
+# eg 重构 example/hello.py, 添加类型注解，文档字符串 和 main 保护 （先列出三个步骤再执行)
+def run_todo_write(todos: list):
+    global CURRENT_TODOS
+    for index, todo in enumerate(todos):
+        if 'content' not in todo or 'status' not in todo:
+            return f'错误todos格式错误 index: {index}, todo: {todo}'
+        if todo['status'] not in ('pending', 'in_progress', 'completed'):
+            return f'错误todos状态错误 index: {index}, todo: {todo}'
+
+    CURRENT_TODOS = todos
+    lines = ['\n当前任务列表:']
+    for index, todo in enumerate(CURRENT_TODOS):
+        icon = {
+            'pending': '等待中...',
+            'in_progress': '进行中...',
+            'completed': '已完成'
+        }
+
+        lines.append(
+            f"[{index + 1}. {icon[todo['status']]}] {todo['content']}")
+
+    print('\n'.join(lines))
+    return f"已更新{len(CURRENT_TODOS)}个任务"
+
+
 TOOL_HANDLERS = {
     "bash": run_bash,
     "read_file": run_read,
     "write_file": run_write,
     "edit_file": run_edit,
     "glob": run_glob,
+    "todo_write": run_todo_write,
 }
