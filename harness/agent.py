@@ -8,6 +8,7 @@ from utils import assistant_message_dict
 from tools.executor import execute_tool
 from tools import handlers
 from hooks import trigger_hooks
+from history import tool_result_budget
 
 # 定义变量，用于记录上次 todo_write 的轮数，超过 3 次就提醒更新
 rounds_since_todo = 0
@@ -21,6 +22,10 @@ def agent_loop(messages: list):
     while True:
         # Get system prompt
         system = get_system_prompt()
+
+        # l3 tool_result_budget 控制工具调用结果数量，防止超大浪费上下文
+        messages[:] = tool_result_budget(messages)
+
         # 仅在还存在未完成的 todo 时才提醒；没有列表或已全部完成时无需提醒
         has_pending_todo = any(
             todo.get('status') != 'completed' for todo in handlers.CURRENT_TODOS

@@ -25,3 +25,13 @@ TEXT_ENCODING = 'utf-8'
 
 # 技能目录
 SKILLS_DIR = WORKDIR / "skills"
+
+
+# tool结果最大字节数 10000
+MAX_BYTES = 10000
+# 每个工具结果最大字节数 1000
+PERSIST_THRESHOLD = 1000
+
+
+# 存放工具结果 原内容的位置
+TOOL_RESULT_DIR = WORKDIR / ".task_outputs" / "tool_results"
