@@ -1,13 +1,15 @@
 # 工具函数，pydantic 模型转换为字典
 from pathlib import Path
+from typing import cast
+from openai.types.chat import ChatCompletionMessageParam
 from config import TEXT_ENCODING, WORKDIR
 
 
-def assistant_message_dict(assistant_message):
+def assistant_message_dict(assistant_message) -> ChatCompletionMessageParam:
     # model_dump 对象转字典，排除 None
     data = assistant_message.model_dump(exclude_none=True)
     data['role'] = 'assistant'
-    return data
+    return cast(ChatCompletionMessageParam, data)
 
 
 # 参数data（字节类型 二进制）， 返回一个字符串
@@ -31,3 +33,11 @@ def save_path(p: str) -> Path:
     if not path.is_relative_to(WORKDIR):
         raise ValueError(f'路径 {path} 不在工作目录 {WORKDIR} 内')
     return path
+
+
+def extract_text(text: object) -> str:
+    if text is None:
+        return ''
+    if isinstance(text, str):
+        return text
+    return str(text)

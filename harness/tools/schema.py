@@ -15,8 +15,9 @@ def fn_tool(name: str, description: str, properties: dict, required: list[str]) 
         }
     }
 
- # 告诉大模型有哪些工具
-TOOLS = [
+
+ # 告诉大模型有哪些工具，子代理使用 只有这些
+BASE_TOOLS = [
     fn_tool(
         'bash',
         '执行shell命令',
@@ -61,6 +62,12 @@ TOOLS = [
         },
         ['pattern']
     ),
+
+]
+
+# 主agent使用
+TOOLS = [
+    *BASE_TOOLS,
     fn_tool(
         'todo_write',
         '创建并管理当前编码会话的任务列表',
@@ -76,4 +83,12 @@ TOOLS = [
         },
         ['todos']
     ),
+    fn_tool(
+        'spawn_subagent',
+        '启动子agent处理复杂子任务，请返回最终结论',
+        {
+            "description": {"type": "string", "description": "子任务描述,具体要做的事"},
+        },
+        ['description']
+    )
 ]
