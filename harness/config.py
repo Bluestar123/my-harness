@@ -21,3 +21,7 @@ os.system('chcp 65001')
 
 # 读写文件的编码
 TEXT_ENCODING = 'utf-8'
+
+
+# 技能目录
+SKILLS_DIR = WORKDIR / "skills"

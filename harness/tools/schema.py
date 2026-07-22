@@ -90,5 +90,13 @@ TOOLS = [
             "description": {"type": "string", "description": "子任务描述,具体要做的事"},
         },
         ['description']
+    ),
+    fn_tool(
+        'load_skill',
+        '按名称加载技能的完整内容',
+        {
+            "name": {"type": "string", "description": "技能名称"},
+        },
+        ['name']
     )
 ]

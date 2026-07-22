@@ -4,6 +4,7 @@ import subprocess
 from harness.utils import decode_subprocess_output, save_path
 from config import TEXT_ENCODING, WORKDIR
 import glob as g
+from skills import run_load_skill
 
 
 def run_bash(command: str):
@@ -114,4 +115,5 @@ TOOL_HANDLERS = {
     "edit_file": run_edit,
     "glob": run_glob,
     "todo_write": run_todo_write,
+    "load_skill": run_load_skill
 }

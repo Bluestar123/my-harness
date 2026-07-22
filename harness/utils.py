@@ -41,3 +41,26 @@ def extract_text(text: object) -> str:
     if isinstance(text, str):
         return text
     return str(text)
+
+
+# 解析 skill 前言
+def parse_frontmatter(text: str):
+    if not text.startswith('---'):
+        return {}, text
+    # 用 --- 分割文本，最多分割两次，得到三块内容
+    parts = text.split('---', 2)
+    # 文档格式有问题
+    if len(parts) < 3:
+        return {}, text
+
+    # 创建空字典，存储 frontmatter 键值对
+    meta = {}
+    # 遍历frontmatter，每行内容
+    for line in parts[1].strip().splitlines():
+        if ':' in line:
+            # name:  description:
+            key, value = line.split(':', 1)
+            # 去掉name。description 可能存在的引号
+            meta[key.strip()] = value.strip().strip('"').strip("'")
+
+    return meta, parts[2].strip()

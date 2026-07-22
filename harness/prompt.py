@@ -1,5 +1,5 @@
 from config import WORKDIR
-
+from skills import SKILL_REGISTRY
 # 定义提示词 字典
 PROMPT_SECTIONS = {
     "identity": (
@@ -8,11 +8,33 @@ PROMPT_SECTIONS = {
         f"开始多步骤任务前，先用 todo_write 规划步骤； 执行过程中及时更新状态"
         f"遇到复杂问题时，使用 spawn_subagent 启动子agent处理复杂子任务，返回最终结论"
     ),
+    "workspace": f'工作目录 {WORKDIR}',
+    "skill": "需要完整skill技术说明时，使用 load_skill加载相关的文档"
 }
 
 
+# skills 技能描述
+def assemble_system_prompt(skills: str) -> str:
+    sections = [
+        PROMPT_SECTIONS["identity"],
+        PROMPT_SECTIONS["workspace"],
+    ]
+
+    if skills:
+        sections.append(f"可用skill技能：\n{skills}")
+        sections.append(PROMPT_SECTIONS["skill"])
+
+    return "\n\n".join(sections)
+
+
+def skills_text() -> str:
+    if not SKILL_REGISTRY:
+        return ""
+    return "\n".join([f"- **{skill['name']}**: {skill['description']} {skill['when_to_use']}" for skill in SKILL_REGISTRY.values()])
+
+
 def get_system_prompt() -> str:
-    return PROMPT_SECTIONS["identity"]
+    return assemble_system_prompt(skills_text())  # PROMPT_SECTIONS["identity"]
 
 
 # 定义子系统提示词
