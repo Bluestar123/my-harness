@@ -7,6 +7,7 @@ PROMPT_SECTIONS = {
         f"所有破坏性的操作需要用户批准"
         f"开始多步骤任务前，先用 todo_write 规划步骤； 执行过程中及时更新状态"
         f"遇到复杂问题时，使用 spawn_subagent 启动子agent处理复杂子任务，返回最终结论"
+        f'上下文过长时，可以使用 compact 工具'
     ),
     "workspace": f'工作目录 {WORKDIR}',
     "skill": "需要完整skill技术说明时，使用 load_skill加载相关的文档"

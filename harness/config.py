@@ -35,3 +35,14 @@ PERSIST_THRESHOLD = 1000
 
 # 存放工具结果 原内容的位置
 TOOL_RESULT_DIR = WORKDIR / ".task_outputs" / "tool_results"
+
+# 最大消息长度 50
+MAX_MESSAGES_LENGTH = 50
+
+# 保留最近的工具结果数量
+KEEP_RECENT = 3
+
+# 上下文限制大小
+CONTEXT_LIMIT = 100000
+# 设置 转录目录，全内容，jsonl
+TRANSCRIPTS_DIR = WORKDIR / '.transcripts'

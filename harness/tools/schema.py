@@ -98,5 +98,13 @@ TOOLS = [
             "name": {"type": "string", "description": "技能名称"},
         },
         ['name']
+    ),
+    fn_tool(
+        'compact',
+        '摘要较早的对话，以释放上下文空间',
+        {
+            "focus": {"type": "string", "description": "聚焦的对话内容"},
+        },
+        []
     )
 ]

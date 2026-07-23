@@ -115,5 +115,5 @@ TOOL_HANDLERS = {
     "edit_file": run_edit,
     "glob": run_glob,
     "todo_write": run_todo_write,
-    "load_skill": run_load_skill
+    "load_skill": run_load_skill,
 }
