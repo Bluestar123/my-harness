@@ -43,7 +43,6 @@ def permission_hook(name: str, args: dict):
 # 打印工具调用信息
 def log_hook(name: str, args: dict):
     args_preview = str(list(args.values())[:2])[:60]
-    print(f"Tool: {name}, Args: {args_preview}")
     return None
 
 
@@ -68,7 +67,6 @@ def large_output_hook(name: str, args: dict, output: str):
 def summary_hook(messages: list):
     # 统计本次会话工具调用次数
     tool_count = sum(1 for m in messages if m.get('role') == 'tool')
-    print(f'本次会话共调用工具 {tool_count} 次')
     return None
 
 

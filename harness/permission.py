@@ -19,7 +19,6 @@ def check_permission(tool_name, args) -> tuple[str | None, bool]:
                 return f"禁止执行命令：{pattern}", False
         for kw in DESTRUCTIVE:
             if kw in args.get('command', ''):
-                print(f"可能造成破坏的命令：{kw}")
                 choice = input(f"是否执行可能造成破坏的命令：{kw}？(y/n)").strip().lower()
                 if choice not in ('y', 'yes'):
                     return f"用户拒绝执行命令：{kw}", True

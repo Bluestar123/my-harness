@@ -117,3 +117,24 @@ TOOL_HANDLERS = {
     "todo_write": run_todo_write,
     "load_skill": run_load_skill,
 }
+
+
+def todo_update_reminder(rounds_since_todo: int, threshold: int):
+    # 当前轮数小于阈值或没有待办事项，则不提醒
+    if rounds_since_todo < threshold or not CURRENT_TODOS:
+        return ''
+
+    active = [todo for todo in CURRENT_TODOS if todo.get('status')
+              in ('pending', 'in_progress')]
+
+    # 如果没有尚未完成的，返回 None
+    if not active:
+        return ''
+
+    lines = [
+        f"[TODO提醒] 有未完成的任务，且连续{rounds_since_todo}轮未调用 todo_write, 请更新进度\n"
+        '当前的任务：\n'
+    ]
+    for todo in CURRENT_TODOS:
+        lines.append(f"- {todo.get('status', '')} {todo.get('content', '')}")
+    return '\n'.join(lines)

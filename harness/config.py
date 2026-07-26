@@ -55,3 +55,10 @@ MEMORY_DIR.mkdir(parents=True, exist_ok=True)
 MEMORY_INDEX = MEMORY_DIR / "MEMORY.md"
 # 设置需要整理的记忆文件数量阈值,超过10条 进行整理
 CONSOLIDATE_THRESHOLD = 10
+# 记忆整理最小间隔：24小时（秒），仿 claude 周期性整理
+CONSOLIDATE_INTERVAL = 24 * 3600
+# 记录上次整理时间的时间戳文件
+CONSOLIDATE_STAMP = MEMORY_DIR / ".last_consolidated"
+
+# 有尚未完成的todo且连续3轮未调用todo，则提醒，向当前的system添加提醒
+TODO_REMINDER_ROUNDS = 3

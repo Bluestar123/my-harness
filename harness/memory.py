@@ -3,7 +3,7 @@ import json
 import re
 import time
 
-from config import MEMORY_DIR, MEMORY_INDEX, MODEL_ID, TEXT_ENCODING, client
+from config import CONSOLIDATE_INTERVAL, CONSOLIDATE_STAMP, CONSOLIDATE_THRESHOLD, MEMORY_DIR, MEMORY_INDEX, MODEL_ID, TEXT_ENCODING, client
 from utils import message_text, parse_frontmatter, llm_text
 
 # 找到与对话相关的记忆文件
@@ -23,7 +23,7 @@ def select_relevant_memories(messages: list, max_items: int = 5):
                 recent_texts.append(text)
             if len(recent_texts) >= 3:
                 break
-    # 消息正序调整
+    # 消息正序调整, 最近的三条 用户消息
     recent = ' '.join(reversed(recent_texts))[:2000]
     if not recent.strip():
         return []
@@ -49,7 +49,18 @@ def select_relevant_memories(messages: list, max_items: int = 5):
         text = llm_text(response)
         match = re.search(r'\[.*\]', text, re.DOTALL)
         if not match:
-            return []
+            # 兜底方案，最近的消息中 长度大于3 的单词降级检索
+            keywords = [word.lower()
+                        for word in recent.split() if len(word) > 3]
+            selected = []
+            for file in files:
+                text = (file['name'] + ' ' + file['description']).lower()
+                if any(kw in text for kw in keywords):
+                    # 注意：与正常路径保持一致，只返回文件名字符串
+                    selected.append(file['filename'])
+                    if len(selected) >= max_items:
+                        break
+            return selected
         # 解析 content
         indices = json.loads(match.group())  # [{"name": "xx"}]
         selected = []  # 每一项是一个文件对象
@@ -209,3 +220,70 @@ def extract_memories(messages: list):
     except Exception as e:
         print(f"Error: {e}")
         return
+
+
+# 记忆周期性整理：仿 claude，每 24 小时最多执行一次
+def consolidate_memories():
+    # 时间闸门：距上次整理不足 24 小时，直接跳过
+    if CONSOLIDATE_STAMP.exists():
+        try:
+            last = float(CONSOLIDATE_STAMP.read_text().strip())
+        except ValueError:
+            last = 0.0
+        if time.time() - last < CONSOLIDATE_INTERVAL:
+            return
+
+    files = list_memory_files()
+    # 如果文件数量小于阈值，则不进行整理
+    if len(files) < CONSOLIDATE_THRESHOLD:
+        return
+    # 构建所有记忆的完整内容，必须带 body，否则 LLM 只能凭空编造正文
+    catelog = '\n\n'.join(
+        f"## {f['filename']}\nname: {f['name']}\ntype: {f['type']}\n"
+        f"description: {f['description']}\nbody:\n{f['body']}"
+        for f in files
+    )
+    prompt = (
+        '合并一下记忆文件，规则：\n'
+        "1.重复项合并为1条，整理"
+        "2.总数控制在30条内"
+        "3.删除过时的，矛盾的记忆，保留最新"
+        "4.优先保留重要的用户偏好"
+        "返回json数组，每项{name, type, description, body}\n"
+        f"{catelog}"
+    )
+    try:
+        response = client.chat.completions.create(
+            model=MODEL_ID,
+            messages=[
+                {"role": "user", "content": prompt}
+            ],
+        )
+        text = llm_text(response)
+        match = re.search(r'\[.*\]', text, re.DOTALL)
+        if not match:
+            return
+        items = json.loads(match.group())
+        # 先校验有效项，避免 LLM 返回垃圾时把旧记忆删光
+        valid = [
+            mem for mem in items
+            if isinstance(mem, dict) and mem.get('description') and mem.get('body')
+        ]
+        if not valid:
+            return
+        # 校验通过后才清空除 MEMORY.md 外的旧记忆文件
+        for f in MEMORY_DIR.glob("*.md"):
+            if f.name != 'MEMORY.md':
+                f.unlink()
+        # 重新写入
+        for mem in valid:
+            name = mem.get('name', f'memory_{int(time.time())}')
+            mem_type = mem.get('type', 'user')
+            write_memory_file(name, mem_type,
+                              mem['description'], mem['body'])
+        # 整理成功，记录本次整理时间，24 小时内不再触发
+        CONSOLIDATE_STAMP.write_text(str(time.time()), encoding=TEXT_ENCODING)
+        print(f"记忆整理完成：{len(files)} -> {len(valid)} 条")
+
+    except Exception as e:
+        print(f"Error: {e}")

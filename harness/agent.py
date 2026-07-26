@@ -1,7 +1,7 @@
 import json
 from typing import cast
 from openai.types.chat import ChatCompletionMessageFunctionToolCall
-from config import MODEL_ID, DEFAULT_MAX_TOKENS, client, CONTEXT_LIMIT
+from config import MODEL_ID, DEFAULT_MAX_TOKENS, TODO_REMINDER_ROUNDS, client, CONTEXT_LIMIT
 from llm import call_llm
 from prompt import get_system_prompt
 from utils import assistant_message_dict, message_text
@@ -14,7 +14,8 @@ from history import (tool_result_budget,
                      repair_messages_chain, is_prompt_too_long_error, reactive_compact)
 
 
-from memory import load_memories, extract_memories
+from memory import load_memories, extract_memories, consolidate_memories
+from tools.handlers import todo_update_reminder
 
 
 # 定义变量，用于记录上次 todo_write 的轮数，超过 3 次就提醒更新
@@ -36,6 +37,13 @@ def agent_loop(messages: list):
         if memories_content:
             # 将记忆内容添加到系统提示中
             system += '\n\n' + memories_content
+
+        # 如果有活跃的todo，且n轮未更新了，吧消息写入system 提醒
+        todo_remainder = todo_update_reminder(
+            rounds_since_todo, TODO_REMINDER_ROUNDS)
+
+        if todo_remainder:
+            system += '\n\n' + todo_remainder
 
         # 创建一个提取记忆的消息内容列表， 备份一个，后面压缩就没了
         pre_messages = [
@@ -59,18 +67,6 @@ def agent_loop(messages: list):
 
         messages[:] = repair_messages_chain(messages)
 
-        # 仅在还存在未完成的 todo 时才提醒；没有列表或已全部完成时无需提醒
-        has_pending_todo = any(
-            todo.get('status') != 'completed' for todo in handlers.CURRENT_TODOS
-        )
-        if rounds_since_todo >= 3 and messages and has_pending_todo:
-            messages.append({
-                "role": "user",
-                "content": "<reminder>请及时更新你的 todo 列表</reminder>"
-            })
-            rounds_since_todo = 0
-            print(f'已添加提醒，请及时更新 todo 列表')
-
         # 上面压缩完了，可能还是有错误
         try:
             # 调用大模型 获取回复
@@ -86,11 +82,15 @@ def agent_loop(messages: list):
         assistant_message = choice.message
         # 将助手的回复添加到消息列表中
         messages.append(assistant_message_dict(assistant_message))
+        # 每完成一轮 LLM 调用计一轮；下方 todo_write 分支会重置为 0
         rounds_since_todo += 1
         # 如果没有工具调用，则返回
         if not assistant_message.tool_calls:
             # 会话结束提取记忆
             extract_memories(pre_messages)
+
+            # 记忆整理
+            consolidate_memories()
 
             # 触发 Stop 钩子，判断是否强制返回
             force = trigger_hooks("Stop", messages)

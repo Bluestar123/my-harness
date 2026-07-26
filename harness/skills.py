@@ -11,7 +11,6 @@ def run_load_skill(name: str):
     skill = SKILL_REGISTRY.get(name)
     if not skill:
         return f"Skill {name} not found"
-    print(f"技能 {name} 已加载")
     return skill['content']
 
 

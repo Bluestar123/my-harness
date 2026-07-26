@@ -45,8 +45,8 @@ def main():
         # 获取最后一条消息
         final = history[-1]
         # 如果最后一条消息是助手的回复，并且有值
-        if final.get('role') == Role.assistant and final.get('content'):
-            print(final['content'])
+        # if final.get('role') == Role.assistant and final.get('content'):
+        #     print(final['content'])
 
 
 if __name__ == '__main__':
