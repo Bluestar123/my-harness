@@ -64,3 +64,18 @@ def parse_frontmatter(text: str):
             meta[key.strip()] = value.strip().strip('"').strip("'")
 
     return meta, parts[2].strip()
+
+
+def message_text(msg: dict):
+    # 获取消息内容，没有内容返回空字符串
+    content = msg.get('content', '')
+    if isinstance(content, str):
+        return content
+    return str(content)
+
+
+# 获取 LLM 生成文本
+def llm_text(response):
+    # ChatCompletion 是 pydantic 对象，只能属性访问，不能下标访问
+    content = response.choices[0].message.content
+    return content.strip() if content else ''

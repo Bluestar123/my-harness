@@ -46,3 +46,12 @@ KEEP_RECENT = 3
 CONTEXT_LIMIT = 100000
 # 设置 转录目录，全内容，jsonl
 TRANSCRIPTS_DIR = WORKDIR / '.transcripts'
+
+# 存放记忆文件的目录
+MEMORY_DIR = WORKDIR / ".memory"
+# 保证目录存在，没有就创建
+MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+# 索引文件 .memory / MEMORY.md
+MEMORY_INDEX = MEMORY_DIR / "MEMORY.md"
+# 设置需要整理的记忆文件数量阈值,超过10条 进行整理
+CONSOLIDATE_THRESHOLD = 10

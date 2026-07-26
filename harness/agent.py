@@ -4,7 +4,7 @@ from openai.types.chat import ChatCompletionMessageFunctionToolCall
 from config import MODEL_ID, DEFAULT_MAX_TOKENS, client, CONTEXT_LIMIT
 from llm import call_llm
 from prompt import get_system_prompt
-from utils import assistant_message_dict
+from utils import assistant_message_dict, message_text
 from tools.executor import execute_tool
 from tools import handlers
 from hooks import trigger_hooks
@@ -12,6 +12,11 @@ from history import (tool_result_budget,
                      snip_compact, compact_history,
                      micro_compact, estimate_size,
                      repair_messages_chain, is_prompt_too_long_error, reactive_compact)
+
+
+from memory import load_memories, extract_memories
+
+
 # 定义变量，用于记录上次 todo_write 的轮数，超过 3 次就提醒更新
 rounds_since_todo = 0
 
@@ -24,6 +29,19 @@ def agent_loop(messages: list):
     while True:
         # Get system prompt
         system = get_system_prompt()
+
+        # 加载有关历史消息的记忆内容
+        memories_content = load_memories(messages)
+        # 如果记忆系统有值
+        if memories_content:
+            # 将记忆内容添加到系统提示中
+            system += '\n\n' + memories_content
+
+        # 创建一个提取记忆的消息内容列表， 备份一个，后面压缩就没了
+        pre_messages = [
+            {"role": m["role"], "content": message_text(m)}
+            for m in messages if isinstance(m, dict)
+        ]
 
         # l3 tool_result_budget 控制工具调用结果数量，防止超大浪费上下文
         # 概览，存缓存
@@ -71,6 +89,9 @@ def agent_loop(messages: list):
         rounds_since_todo += 1
         # 如果没有工具调用，则返回
         if not assistant_message.tool_calls:
+            # 会话结束提取记忆
+            extract_memories(pre_messages)
+
             # 触发 Stop 钩子，判断是否强制返回
             force = trigger_hooks("Stop", messages)
             if force:
