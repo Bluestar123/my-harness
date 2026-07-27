@@ -1,8 +1,8 @@
 import json
 from typing import cast
 from openai.types.chat import ChatCompletionMessageFunctionToolCall
-from config import MODEL_ID, DEFAULT_MAX_TOKENS, TODO_REMINDER_ROUNDS, client, CONTEXT_LIMIT
-from llm import call_llm
+from config import CONTINUE_PROMPT, ESCALATE_MAX_TOKENS, MAX_RECOVERY_RETRIES, DEFAULT_MAX_TOKENS, TODO_REMINDER_ROUNDS, CONTEXT_LIMIT
+from llm import call_llm, RecoveryState, with_retry
 from prompt import get_system_prompt
 from utils import assistant_message_dict, message_text
 from tools.executor import execute_tool
@@ -23,10 +23,12 @@ rounds_since_todo = 0
 
 
 def agent_loop(messages: list):
+    # 创建一个记录恢复状态的实例
+    state = RecoveryState()
+
     global rounds_since_todo
     # 最大token数量设置默认值
     max_tokens = DEFAULT_MAX_TOKENS
-    model = MODEL_ID
     while True:
         # Get system prompt
         system = get_system_prompt()
@@ -69,16 +71,78 @@ def agent_loop(messages: list):
 
         # 上面压缩完了，可能还是有错误
         try:
-            # 调用大模型 获取回复
-            response = call_llm(system, messages, max_tokens, model)
+            # 调用大模型 获取回复；注意：model 必须在 lambda 体内延迟读取
+            # state.current_model，不能写成默认参数（定义时就固定了），
+            # 否则 with_retry 内部切换备用模型后重试仍用旧模型
+            response = with_retry(
+                lambda: call_llm(system, messages,
+                                 max_tokens, state.current_model),
+                state
+            )
         except Exception as e:
             # 如果报错是 提示词过长
             if is_prompt_too_long_error(e):
-                messages[:] = reactive_compact(messages)
-                continue
-            raise e
+                # 还没有尝试过被动压缩
+                if not state.has_attempted_reactive_compact:
+                    state.has_attempted_reactive_compact = True
+                    messages[:] = reactive_compact(messages)
+                    continue
+                # 如果尝试过压缩了还是出问题，就失败了
+                messages.append({
+                    "role": "assistant",
+                    "content": "错误，提示词太长了，无法继续。请尝试简化问题或提供更多信息。"
+                })
+                return
+            name = type(e).__name__
+            print(f"[不可恢复]: {name} {str(e)[:100]}")
+            messages.append({
+                "role": "assistant",
+                "content": f"错误，{name} {str(e)[:100]}"
+            })
+            return
 
         choice = response.choices[0]
+        # 恢复是否是因为达到最大限度 被截断,,,
+        # 1. 上下文长，输出的展示不下被截断
+        # 2. 返回太长，被截断，说继续再试
+        if choice.finish_reason == "length":
+            # 如果没升级 max_tokens, 就升级，因为模型退出因为长度不够
+            if not state.has_escalated:
+                state.has_escalated = True
+                max_tokens = ESCALATE_MAX_TOKENS
+                print(f'升级 max_tokens 到 {ESCALATE_MAX_TOKENS}')
+                # 升级完再重新跑一边
+                continue
+            else:
+                # 升级完还是被截断, 续写
+                # 把截断的消息 以字典形式添加到消息列表中
+                messages.append(assistant_message_dict(choice.message))
+                if choice.message.tool_calls:
+                    # 虽然不能调用工具，但为了保证工具消息合法性，还是需要添加工具调用消息，成对出现
+                    # 因为是截断的，toolcall可能异常，截断的执行不可信，
+                    for tool_call in choice.message.tool_calls:
+                        messages.append({
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "content": '输出被截断，未能执行工具'
+                        })
+                    # 跳出本次循环 重新开始
+                    # 如果有工具，看到了被截断，会再重新触发
+                    continue
+                # 恢复次数 判断，如果超过最大恢复次数，则返回
+                if state.recovery_count < MAX_RECOVERY_RETRIES:
+                    state.recovery_count += 1
+                    messages.append({
+                        "role": "user",
+                        "content": CONTINUE_PROMPT
+                    })
+                    print(
+                        f"续写 {state.recovery_count} 次 / {MAX_RECOVERY_RETRIES} 次")
+                    # 单次返回的内容太多，截断，跟模型说继续，模型继续生成
+                    continue
+                # 已达上限
+                return
+
         assistant_message = choice.message
         # 将助手的回复添加到消息列表中
         messages.append(assistant_message_dict(assistant_message))

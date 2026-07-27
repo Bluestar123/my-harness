@@ -8,6 +8,8 @@ load_dotenv(override=True)
 
 MODEL_ID = os.environ["MODEL_ID"]
 
+FALLBACK_MODEL_ID = os.environ["FALLBACK_MODEL_ID"]
+
 client = OpenAI(base_url=os.environ["BASE_URL"],
                 api_key=os.environ["DASHSCOPE_API_KEY"])
 
@@ -62,3 +64,28 @@ CONSOLIDATE_STAMP = MEMORY_DIR / ".last_consolidated"
 
 # 有尚未完成的todo且连续3轮未调用todo，则提醒，向当前的system添加提醒
 TODO_REMINDER_ROUNDS = 3
+
+# 最大重试次数
+MAX_RETRIES = 10
+
+
+# 429 重试次数
+MAX_RECOVERY_RETRIES = 3
+
+# 升级后最大token数量， 默认 8000，如果不够升级
+# 注意：不能超过模型的最大输出上限（qwen 系一般 16k~32k），
+# 否则 API 直接报 400 InvalidParameter，把可恢复的截断变成不可恢复错误
+ESCALATE_MAX_TOKENS = 32000  # 输出被截断，触发 finish_reason == 'length'
+
+
+# 设置基础延迟时间 500ms
+BASE_DELAY_MS = 500
+
+# 连续 529 失败次数阈值， 之后切换到备用模型
+MAX_CONSECUTIVE_529 = 3
+
+
+# 大模型续写 提示词
+CONTINUE_PROMPT = """
+    输出token上限已经达到，直接继续，不要道歉也不要复述，从思路中断处继续
+"""
