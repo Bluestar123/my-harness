@@ -2,6 +2,11 @@
 from config import WORKDIR
 
 
+class PermissionAborted(Exception):
+    # 用户手动拒绝危险操作，需要终止整个任务流程
+    pass
+
+
 DENY_LIST = ['rm -rf /', 'sudo', 'shutdown',
              'reboot', 'mkfs', 'dd if=","> /dev/sda']
 
@@ -24,9 +29,10 @@ def check_permission(tool_name, args) -> tuple[str | None, bool]:
                     return f"用户拒绝执行命令：{kw}", True
 
     if tool_name in ('write_file', 'edit_file'):
-        path = args.get('path', '')
+        # 工具 schema 里定义的参数名是 file_path
+        path = args.get('file_path', '')
         # 检查文件路径是否在工作目录下
-        if not (WORKDIR/path).resolve().is_relative_to(WORKDIR):
+        if path and not (WORKDIR/path).resolve().is_relative_to(WORKDIR):
             choice = input(f"文件路径{path}不在工作目录下，是否继续？(y/n)").strip().lower()
             if choice not in ('y', 'yes'):
                 return f"用户拒绝执行命令：{path}不在工作目录下", True

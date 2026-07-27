@@ -1,6 +1,6 @@
 
 from config import WORKDIR
-from permission import check_permission
+from permission import check_permission, PermissionAborted
 import json
 # 字典，每个事件对应一个毁掉函数列表
 HOOKS = {
@@ -34,9 +34,12 @@ def workspace_inject_hook(query: str) -> str:
 
 
 def permission_hook(name: str, args: dict):
-    # check_permission 返回 (拒绝原因, 是否中止)，这里只取拒绝原因
-    # 通过检查时 reason 为 None，工具正常执行；被拦截时返回原因字符串
-    reason, _abort = check_permission(name, args)
+    # check_permission 返回 (拒绝原因, 是否中止)
+    # 中止为 True 表示用户手动拒绝，抛 PermissionAborted 终止整个任务；
+    # 通过检查时 reason 为 None，工具正常执行；被策略拦截时返回原因字符串
+    reason, abort = check_permission(name, args)
+    if abort:
+        raise PermissionAborted(reason)
     return reason
 
 

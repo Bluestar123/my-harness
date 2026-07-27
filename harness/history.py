@@ -25,9 +25,9 @@ def persist_large_output(tool_id, output):
 
 # 定义函数，用于管理某些类型消息的总内容体积 限制
 def tool_result_budget(messages, max_bytes: int = MAX_BYTES):
-    # 找到所有 tool 调用结果，记住索引位置
+    # 找到所有 tool 调用结果，记住索引位置；tool 消息的标识是 role 字段
     indices = [index for index, message in enumerate(
-        messages) if message.get('name') == 'tool']
+        messages) if message.get('role') == 'tool']
 
     # 如果没有 tool 调用结果，则返回原始消息列表
     if not indices:

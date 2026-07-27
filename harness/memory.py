@@ -141,9 +141,10 @@ def write_memory_file(name: str, mem_type: str, description: str, body: str):
     slug = name.lower().replace(' ', '-').replace('/', '-')
     # 完整文件路径，路径一定有，config 已经创建了
     filepath = MEMORY_DIR / f"{slug}.md"
-    # 按照 frontmatter 格式写入
+    # 按照 frontmatter 格式写入，统一用 utf-8，避免 Windows 默认 GBK 写入后读取乱码
     filepath.write_text(
-        f"---\nname: {name}\ntype: {mem_type}\ndescription: {description}\n---\n{body}"
+        f"---\nname: {name}\ntype: {mem_type}\ndescription: {description}\n---\n{body}",
+        encoding=TEXT_ENCODING
     )
     # 重建索引
     rebuild_index()

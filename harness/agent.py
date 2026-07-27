@@ -8,6 +8,7 @@ from utils import assistant_message_dict, message_text
 from tools.executor import execute_tool
 from tools import handlers
 from hooks import trigger_hooks
+from permission import PermissionAborted
 from history import (tool_result_budget,
                      snip_compact, compact_history,
                      micro_compact, estimate_size,
@@ -20,6 +21,18 @@ from tools.handlers import todo_update_reminder
 
 # 定义变量，用于记录上次 todo_write 的轮数，超过 3 次就提醒更新
 rounds_since_todo = 0
+
+
+# 用户手动拒绝后，为当前及剩余未执行的 tool_call 补占位响应，
+# 保证 tool_call 与 tool 消息成对，否则下次请求会报错
+def abort_pending_tool_calls(messages: list, pending_calls, reason: str):
+    for call in pending_calls:
+        messages.append({
+            "role": "tool",
+            "tool_call_id": call.id,
+            "content": f"用户已取消操作，未执行：{reason}"
+        })
+    print(f"[用户中止] {reason}")
 
 
 def agent_loop(messages: list):
@@ -168,22 +181,47 @@ def agent_loop(messages: list):
                 continue
             return
 
-        # 遍历工具调用列表
-        for tool_call in assistant_message.tool_calls:
+        # 遍历工具调用列表；记住索引，用户中止时需要为剩余 tool_call 补占位
+        for call_index, tool_call in enumerate(assistant_message.tool_calls):
             # 本 agent 只注册了 function 类型工具，运行时必为 function 调用；
             # cast 仅做类型收窄，不产生任何运行时行为
             tool_call = cast(ChatCompletionMessageFunctionToolCall, tool_call)
             # 获取工具调用名称
             name = tool_call.function.name
-            args = json.loads(tool_call.function.arguments or '{}')
+            # 模型可能输出非法 JSON 参数，解析失败不能崩掉主循环，
+            # 必须作为 tool 结果回传，保证 tool_call 与 tool 消息成对
+            try:
+                args = json.loads(tool_call.function.arguments or '{}')
+            except json.JSONDecodeError as e:
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": f"错误，工具参数不是合法JSON，无法执行: {e}"
+                })
+                continue
 
             # 用户请求压缩历史，不再 配置了，直接处理
             if name == 'compact':
                 messages[:] = compact_history(messages)
                 break
 
-            # 工具调用前，触发钩子，判断是否允许继续执行
-            blocked = trigger_hooks("PreToolUse", name, args)
+            # 模型可能幻觉出未注册的工具名，兜底回传错误而不是抛 ValueError
+            if name not in handlers.TOOL_HANDLERS:
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": f"错误，未知工具 {name}，请从已注册的工具中选择"
+                })
+                continue
+
+            # 工具调用前，触发钩子，判断是否允许继续执行；
+            # 用户手动拒绝时 permission_hook 抛 PermissionAborted，终止整个任务
+            try:
+                blocked = trigger_hooks("PreToolUse", name, args)
+            except PermissionAborted as e:
+                abort_pending_tool_calls(
+                    messages, assistant_message.tool_calls[call_index:], str(e))
+                return
             # 只要有任何一个非 none，直接跳过
             if blocked:
                 messages.append({
@@ -192,8 +230,16 @@ def agent_loop(messages: list):
                     "content": str(blocked)
                 })
                 continue
-            # 执行工具，获取工具输出
-            output = execute_tool(name, args)
+            # 执行工具，获取工具输出；handler 内部异常同样不能穿透主循环
+            try:
+                output = execute_tool(name, args)
+            except PermissionAborted as e:
+                # 子 agent 内部的用户拒绝同样终止整个任务
+                abort_pending_tool_calls(
+                    messages, assistant_message.tool_calls[call_index:], str(e))
+                return
+            except Exception as e:
+                output = f"错误，工具 {name} 执行失败: {type(e).__name__}: {e}"
             trigger_hooks("PostToolUse", name, args, output)
 
             # 如果本次调用的工具就是 todo_write，则重置轮数计数器

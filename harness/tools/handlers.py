@@ -1,7 +1,8 @@
 import os
 import subprocess
 
-from harness.utils import decode_subprocess_output, save_path
+# 统一用扁平导入，避免 harness.utils 与 utils 被加载为两份独立模块
+from utils import decode_subprocess_output, save_path
 from config import TEXT_ENCODING, WORKDIR
 import glob as g
 from skills import run_load_skill
