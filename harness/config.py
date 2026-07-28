@@ -89,3 +89,8 @@ MAX_CONSECUTIVE_529 = 3
 CONTINUE_PROMPT = """
     输出token上限已经达到，直接继续，不要道歉也不要复述，从思路中断处继续
 """
+
+
+# task 任务存放目录
+TASKS_DIR = WORKDIR / ".tasks"
+TASKS_DIR.mkdir(parents=True, exist_ok=True)

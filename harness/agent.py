@@ -218,6 +218,7 @@ def agent_loop(messages: list):
             # 用户手动拒绝时 permission_hook 抛 PermissionAborted，终止整个任务
             try:
                 blocked = trigger_hooks("PreToolUse", name, args)
+                print(f"PreToolUse 工具: {name}")
             except PermissionAborted as e:
                 abort_pending_tool_calls(
                     messages, assistant_message.tool_calls[call_index:], str(e))
@@ -249,5 +250,7 @@ def agent_loop(messages: list):
             messages.append({
                 "role": 'tool',
                 "tool_call_id": tool_call.id,
-                "content": output
+                # 统一转字符串，handler 误返非字符串对象时，
+                # 不致于在下一次 LLM 请求的 JSON 序列化处炸掉
+                "content": str(output)
             })

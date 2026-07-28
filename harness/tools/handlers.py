@@ -1,3 +1,4 @@
+from tasks import create_task, list_tasks, get_task, claim_task, complete_task, delete_task
 import os
 import subprocess
 
@@ -109,6 +110,56 @@ def run_todo_write(todos: list):
     return f"已更新{len(CURRENT_TODOS)}个任务"
 
 
+def run_create_tasks(subject: str, description: str, blockedBy: list[str] | None = None):
+    task = create_task(subject, description, blockedBy)
+    deps = f"(blockedBy:){','.join(blockedBy) if blockedBy else ''}"
+
+    print(f"已创建任务 {task.subject}: {task.description} {deps}")
+    return f"已经创建了任务 {task.id}:{task.subject}"
+
+
+def run_list_tasks():
+    tasks = list_tasks()
+    if not tasks:
+        return '无任务,可以使用 create_task 创建任务'
+    lines = []
+    for t in tasks:
+        icon = {
+            'pending': '等待中...',
+            'in_progress': '进行中...',
+            'completed': '已完成'
+        }.get(t.status, '?')
+
+        deps = f"(blockedBy:){','.join(t.blockedBy) if t.blockedBy else ''}"
+        owner = f"[{t.owner}]" if t.owner else ''
+        lines.append(
+            f"- {icon} {t.id}:  {t.subject}. [{t.status}] {deps} {owner}")
+
+    return '\n'.join(lines)
+
+
+def run_get_task(task_id: str):
+    # 工具输出必须是字符串，直接返回 Task 对象会在下一次 LLM 请求时
+    # 因 JSON 序列化失败报 TypeError
+    task = get_task(task_id)
+    if not task:
+        return f'错误，任务 {task_id} 不存在'
+
+    return task
+
+
+def run_claim_task(task_id: str):
+    return claim_task(task_id, owner='agent')
+
+
+def run_complete_task(task_id: str):
+    return complete_task(task_id)
+
+
+def run_delete_task(task_id: str):
+    return delete_task(task_id)
+
+
 TOOL_HANDLERS = {
     "bash": run_bash,
     "read_file": run_read,
@@ -117,6 +168,13 @@ TOOL_HANDLERS = {
     "glob": run_glob,
     "todo_write": run_todo_write,
     "load_skill": run_load_skill,
+    "create_task": run_create_tasks,
+    "list_tasks": run_list_tasks,
+    "get_task": run_get_task,
+    "claim_task": run_claim_task,
+    "complete_task": run_complete_task,
+    "delete_task": run_delete_task,
+
 }
 
 

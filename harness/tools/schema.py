@@ -15,7 +15,6 @@ def fn_tool(name: str, description: str, properties: dict, required: list[str]) 
         }
     }
 
-
  # 告诉大模型有哪些工具，子代理使用 只有这些
 BASE_TOOLS = [
     fn_tool(
@@ -68,21 +67,21 @@ BASE_TOOLS = [
 # 主agent使用
 TOOLS = [
     *BASE_TOOLS,
-    fn_tool(
-        'todo_write',
-        '创建并管理当前编码会话的任务列表',
-        {
-            "todos": {"type": "array", "items": {
-                "type": "object",
-                "properties": {
-                    "content": {"type": "string"},
-                    "status": {"type": "string", "enum": ["pending", "in_progress", "completed"]}
-                },
-                "required": ["content", "status"]
-            }},
-        },
-        ['todos']
-    ),
+    # fn_tool(
+    #     'todo_write',
+    #     '创建并管理当前编码会话的任务列表',
+    #     {
+    #         "todos": {"type": "array", "items": {
+    #             "type": "object",
+    #             "properties": {
+    #                 "content": {"type": "string"},
+    #                 "status": {"type": "string", "enum": ["pending", "in_progress", "completed"]}
+    #             },
+    #             "required": ["content", "status"]
+    #         }},
+    #     },
+    #     ['todos']
+    # ),
     fn_tool(
         'spawn_subagent',
         '启动子agent处理复杂子任务，请返回最终结论',
@@ -106,5 +105,54 @@ TOOLS = [
             "focus": {"type": "string", "description": "聚焦的对话内容"},
         },
         []
-    )
+    ),
+    # 任务视图
+    fn_tool(
+        'create_task',
+        '创建新任务，可选 blockedBy 依赖',
+        {
+            "subject": {"type": "string"},
+            "description": {"type": "string"},
+            "blockedBy": {"type": "array", "items": {"type": "string"}, "description": "依赖的任务ID"}
+        },
+        ['subject']
+    ),
+    fn_tool(
+        'list_tasks',
+        '列出所有任务',
+        {},
+        []
+    ),
+    fn_tool(
+        'get_task',
+        '根据任务id获取任务详情',
+        {
+            "task_id": {"type": "string", "description": "任务ID"},
+        },
+        ['task_id']
+    ),
+    fn_tool(
+        'claim_task',
+        '认领pending状态的任务，设置owner并把状态改为in_progress',
+        {
+            "task_id": {"type": "string", "description": "任务ID"},
+        },
+        ['task_id']
+    ),
+    fn_tool(
+        'complete_task',
+        '完成in_progress状态的任务，并报告下游解阻任务',
+        {
+            "task_id": {"type": "string", "description": "任务ID"},
+        },
+        ['task_id']
+    ),
+    fn_tool(
+        'delete_task',
+        '删除已完成的任务',
+        {
+            "task_id": {"type": "string", "description": "任务ID"},
+        },
+        ['task_id']
+    ),
 ]
