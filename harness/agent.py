@@ -1,6 +1,7 @@
 import json
 from typing import cast
 from openai.types.chat import ChatCompletionMessageFunctionToolCall
+from background import should_run_in_background, start_background_task, collect_background_results, has_running_tasks, wait_for_background_tasks
 from config import CONTINUE_PROMPT, ESCALATE_MAX_TOKENS, MAX_RECOVERY_RETRIES, DEFAULT_MAX_TOKENS, TODO_REMINDER_ROUNDS, CONTEXT_LIMIT
 from llm import call_llm, RecoveryState, with_retry
 from prompt import get_system_prompt
@@ -43,6 +44,15 @@ def agent_loop(messages: list):
     # 最大token数量设置默认值
     max_tokens = DEFAULT_MAX_TOKENS
     while True:
+        # 从后台获取通知，是否后台任务执行完
+        bg_notification = collect_background_results()
+        if bg_notification:
+            messages.append({
+                'role': 'user',
+                'content': '\n\n'.join(bg_notification)
+            })
+            print(f"[后台通知] 已经注入 {len(bg_notification)} 消息")
+
         # Get system prompt
         system = get_system_prompt()
 
@@ -163,6 +173,12 @@ def agent_loop(messages: list):
         rounds_since_todo += 1
         # 如果没有工具调用，则返回
         if not assistant_message.tool_calls:
+            # 还有后台任务在跑：不能就此退出，否则结果永远没人接收；
+            # 等任务完成后回到循环顶部注入通知，让模型基于结果继续
+            if has_running_tasks():
+                print("[后台等待] 仍有任务运行中，等待完成...")
+                wait_for_background_tasks()
+                continue
             # 会话结束提取记忆
             extract_memories(pre_messages)
 
@@ -233,7 +249,18 @@ def agent_loop(messages: list):
                 continue
             # 执行工具，获取工具输出；handler 内部异常同样不能穿透主循环
             try:
-                output = execute_tool(name, args)
+                # 是否要后台运行
+                if should_run_in_background(name, args):
+                    # 启动后台任务，并获取后台任务id
+                    bg_id = start_background_task(tool_call.id, name, args)
+                    # 输出提示 假结果，给模型看的
+                    output = (
+                        f"后台任务 {bg_id} 已启动，请稍候..."
+                        f"命令：{args.get('command', '')}"
+                        f"完成后将通过task_notification通知"
+                    )
+                else:
+                    output = execute_tool(name, args)
             except PermissionAborted as e:
                 # 子 agent 内部的用户拒绝同样终止整个任务
                 abort_pending_tool_calls(

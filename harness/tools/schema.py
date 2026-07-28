@@ -15,12 +15,14 @@ def fn_tool(name: str, description: str, properties: dict, required: list[str]) 
         }
     }
 
+
  # 告诉大模型有哪些工具，子代理使用 只有这些
 BASE_TOOLS = [
     fn_tool(
         'bash',
-        '执行shell命令',
+        '执行shell命令，执行耗时操作时可以设置 run_in_background=true 参数以在后台运行',
         {
+            "run_in_background": {"type": "boolean", "default": False, "description": "是否在后台运行"},
             "command": {"type": "string", "description": "要执行的shell命令"}
         },
         ['command']
