@@ -15,7 +15,6 @@ def fn_tool(name: str, description: str, properties: dict, required: list[str]) 
         }
     }
 
-
  # 告诉大模型有哪些工具，子代理使用 只有这些
 BASE_TOOLS = [
     fn_tool(
@@ -63,7 +62,17 @@ BASE_TOOLS = [
         },
         ['pattern']
     ),
-
+    fn_tool(
+        'schedule_cron',
+        '调度cron任务，cron为5段：分 时 日 月 周',
+        {
+            "cron": {"type": "string", "description": "5段cron规则"},
+            "prompt": {"type": "string", "description": "触发时注入的消息"},
+            "recurring": {"type": "boolean", "description": "True 循环执行，False 只执行一次"},
+            "durable": {"type": "boolean", "description": "True 持久化任务到磁盘，False 任务完成即删除"}
+        },
+        ['cron', 'prompt']
+    ),
 ]
 
 # 主agent使用

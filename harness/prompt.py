@@ -9,6 +9,7 @@ PROMPT_SECTIONS = {
         f"遇到复杂问题时，使用 spawn_subagent 启动子agent处理复杂子任务，返回最终结论"
         f'上下文过长时，可以使用 compact 工具'
         f'bash 支持 run_in_background参数以在后台运行耗时命令'
+        f'定时任务可以使用 schedule_cron/list_crons/cancel_cron'
     ),
     "workspace": f'工作目录 {WORKDIR}',
     "skill": "需要完整skill技术说明时，使用 load_skill加载相关的文档",

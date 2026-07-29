@@ -94,3 +94,7 @@ CONTINUE_PROMPT = """
 # task 任务存放目录
 TASKS_DIR = WORKDIR / ".tasks"
 TASKS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# 定时任务 schedule 任务存储 持久化文件（是文件不是目录，write_text 会自动创建，无需 mkdir）
+DURABLE_FILE = WORKDIR / ".scheduled_tasks.json"

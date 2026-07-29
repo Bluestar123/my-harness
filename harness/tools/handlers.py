@@ -7,6 +7,7 @@ from utils import decode_subprocess_output, save_path
 from config import TEXT_ENCODING, WORKDIR
 import glob as g
 from skills import run_load_skill
+from cron import schedule_cron
 
 
 def run_bash(command: str):
@@ -160,6 +161,15 @@ def run_delete_task(task_id: str):
     return delete_task(task_id)
 
 
+# recurring/durable 在 schema 中非必填，必须给默认值，否则模型不传时缺参报错
+def run_schedule_cron(cron: str, prompt: str, recurring: bool = False, durable: bool = False):
+    result = schedule_cron(cron, prompt, recurring, durable)
+    # 校验失败时返回的是错误字符串，直接透传给模型
+    if isinstance(result, str):
+        return result
+    return f"已调度任务 {result.id}：{cron} -> {prompt}"
+
+
 TOOL_HANDLERS = {
     "bash": run_bash,
     "read_file": run_read,
@@ -174,6 +184,7 @@ TOOL_HANDLERS = {
     "claim_task": run_claim_task,
     "complete_task": run_complete_task,
     "delete_task": run_delete_task,
+    "schedule_cron": run_schedule_cron,
 
 }
 
