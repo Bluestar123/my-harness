@@ -18,7 +18,7 @@ from history import (tool_result_budget,
 
 from memory import load_memories, extract_memories, consolidate_memories
 from tools.handlers import todo_update_reminder
-
+from cron import consume_cron_queue
 
 # 定义变量，用于记录上次 todo_write 的轮数，超过 3 次就提醒更新
 rounds_since_todo = 0
@@ -44,6 +44,14 @@ def agent_loop(messages: list):
     # 最大token数量设置默认值
     max_tokens = DEFAULT_MAX_TOKENS
     while True:
+        # 调用 cron 消费队列, 获取需要执行的定时任务
+        fired = consume_cron_queue()
+        for job in fired:
+            messages.append({
+                'role': 'user',
+                'content': f"执行定时任务 {job.prompt}"
+            })
+            print(f"\x1b[1;33m[注入定时任务] {job.prompt}\x1b[0m")
         # 从后台获取通知，是否后台任务执行完
         bg_notification = collect_background_results()
         if bg_notification:

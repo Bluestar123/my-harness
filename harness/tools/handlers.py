@@ -1,3 +1,4 @@
+import cron
 from tasks import create_task, list_tasks, get_task, claim_task, complete_task, delete_task
 import os
 import subprocess
@@ -7,7 +8,7 @@ from utils import decode_subprocess_output, save_path
 from config import TEXT_ENCODING, WORKDIR
 import glob as g
 from skills import run_load_skill
-from cron import schedule_cron
+from cron import cron_lock, schedule_cron, scheduled_jobs, cancel_job
 
 
 def run_bash(command: str):
@@ -170,6 +171,24 @@ def run_schedule_cron(cron: str, prompt: str, recurring: bool = False, durable: 
     return f"已调度任务 {result.id}：{cron} -> {prompt}"
 
 
+def run_list_crons():
+    # 使用锁保证安全，读取所有的scheduledjobs
+    with cron_lock:
+        jobs = list(scheduled_jobs.values())
+    if not jobs:
+        return '无任务,可以使用 schedule_cron 创建调度任务'
+    lines = []
+    for job in jobs:
+        tag = '循环' if job.recurring else '一次性'
+        dur = '持久' if job.durable else '会话'
+        lines.append(f"- {job.id}: {job.cron} -> {job.prompt} ({tag}, {dur})")
+    return '\n'.join(lines)
+
+
+def run_cancel_cron(cron_id: str):
+    return cancel_job(cron_id)
+
+
 TOOL_HANDLERS = {
     "bash": run_bash,
     "read_file": run_read,
@@ -185,6 +204,8 @@ TOOL_HANDLERS = {
     "complete_task": run_complete_task,
     "delete_task": run_delete_task,
     "schedule_cron": run_schedule_cron,
+    "list_crons": run_list_crons,
+    "cancel_cron": run_cancel_cron,
 
 }
 

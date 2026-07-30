@@ -73,6 +73,21 @@ BASE_TOOLS = [
         },
         ['cron', 'prompt']
     ),
+    fn_tool(
+        'list_crons',
+        '列出注册的所有cron任务',
+        {},
+        []
+
+    ),
+    fn_tool(
+        'cancel_cron',
+        '按照id取消一个cron任务',
+        {
+            "cron_id": {"type": "string", "description": "cron任务ID"},
+        },
+        ['cron_id']
+    )
 ]
 
 # 主agent使用
